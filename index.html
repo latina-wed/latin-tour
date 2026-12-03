@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Latinoamerica Tour</title>
+  <title>中南美出團監控看板</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -67,7 +67,7 @@
       <!-- 左側：標題與即時主時鐘（自動偵測所在地時區） -->
       <div class="flex flex-wrap items-center gap-2.5 sm:gap-4 w-full sm:w-auto">
         <h1 class="text-lg sm:text-[15px] font-semibold tracking-tight text-[#382A23]">
-          LATINOAMERICA TOUR
+          中南美出團監控
         </h1>
         <div class="h-4 w-px bg-[#EADBC8] hidden sm:block"></div>
         <div class="inline-flex flex-wrap items-center gap-2 sm:gap-2.5 px-3.5 py-2 sm:py-1.5 rounded-xl bg-[#FDEBD6] border border-[#EADBC8] tabular-nums">
@@ -335,7 +335,7 @@
 
       // ★ 上傳 GitHub 前，請把 Google Apps Script 部署後的「網頁應用程式網址」貼在下方單引號內
       // 範例：const DATA_SOURCE_URL = 'https://script.google.com/macros/s/AKfycbxxxx.../exec';
-      const DATA_SOURCE_URL = 'https://script.google.com/macros/s/AKfycby4YLUZ_dTgZBS9VQhL7wfQyCkBNahSvm_ErAuMQhFt1MclH2R8LRoucu90X3HrXDRP/exec';
+      const DATA_SOURCE_URL = '';
 
       function detectUserTimezone() {
         try {
@@ -648,7 +648,8 @@
         editingItemId: null,
         delayItemId: null,
         lastSync: null,
-        isSyncing: false
+        isSyncing: false,
+        isDeepSyncing: false
       };
 
       // 更新頂部同步按鈕狀態文字
@@ -657,7 +658,7 @@
         const icon = document.getElementById('sync-icon');
         if (!label || !icon) return;
         if (state.isSyncing) {
-          label.textContent = '同步中...';
+          label.textContent = state.isDeepSyncing ? '掃描新檔中...' : '同步中...';
           icon.classList.add('animate-spin');
           return;
         }
@@ -685,10 +686,13 @@
         }
         if (state.isSyncing) return;
         state.isSyncing = true;
+        state.isDeepSyncing = manual;
         updateSyncButtonUI();
         if (state.tours.length === 0) renderAll();
         try {
-          const url = DATA_SOURCE_URL + (DATA_SOURCE_URL.includes('?') ? '&' : '?') + 't=' + Date.now();
+          const sep = DATA_SOURCE_URL.includes('?') ? '&' : '?';
+          const actionParam = manual ? 'action=sync&' : '';
+          const url = `${DATA_SOURCE_URL}${sep}${actionParam}t=${Date.now()}`;
           const res = await fetch(url, { cache: 'no-store' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const payload = await res.json();
@@ -697,13 +701,14 @@
             state.lastSync = payload.updatedAt ? new Date(payload.updatedAt).getTime() : Date.now();
             saveTours(state.tours);
             renderAll();
-            if (manual) showToast(`已同步最新資料（共 ${state.tours.length} 團）`);
+            if (manual) showToast(`已掃描雲端並更新（共 ${state.tours.length} 團）`);
           }
         } catch (err) {
           console.error('Google Drive 同步失敗:', err);
           if (manual) showToast('雲端同步失敗，請檢查網路或 Apps Script 權限');
         } finally {
           state.isSyncing = false;
+          state.isDeepSyncing = false;
           updateSyncButtonUI();
         }
       }
@@ -944,7 +949,7 @@
             grid.innerHTML = `
               <div class="md:col-span-2 py-16 px-6 rounded-2xl bg-[#FFFDF9] border border-[#EADBC8] text-center">
                 <p class="text-sm font-medium text-[#382A23]">目前雲端尚未有已同步的團體行程</p>
-                <p class="text-xs text-[#7A685E] mt-1.5">請確認 Google Drive 資料夾已上傳行程表，並在 Apps Script 執行過一次 <code class="px-1.5 py-0.5 rounded bg-[#FDEBD6] text-[#382A23]">dailySyncFromDrive</code>。</p>
+                <p class="text-xs text-[#7A685E] mt-1.5">請確認 Google Drive 資料夾已上傳行程表，並點擊右上角「雲端同步」立即掃描匯入。</p>
               </div>
             `;
           } else {
